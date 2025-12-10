@@ -1,0 +1,90 @@
+version: '3.8'
+
+services:
+  # API Server (Rails)
+  api-app:
+    build:
+      context: ./api-app
+      dockerfile: Dockerfile
+    container_name: demo-api-app
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./api-app:/app
+      - api-app-gems:/usr/local/bundle
+    environment:
+      - RAILS_ENV=development
+      - DATABASE_HOST=postgres
+    depends_on:
+      - postgres
+    networks:
+      - demo-network
+    stdin_open: true
+    tty: true
+
+  # Socket.IO Server (Node.js)
+  socket-server:
+    build:
+      context: ./socker-server
+      dockerfile: Dockerfile
+    container_name: demo-socket-server
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./socker-server:/app
+      - /app/node_modules
+    environment:
+      - NODE_ENV=development
+      - PORT=4000
+      - CORS_ORIGIN=http://localhost:5173
+    networks:
+      - demo-network
+    stdin_open: true
+    tty: true
+
+  # React UI (Vite)
+  ui-demo:
+    build:
+      context: ./ui-demo
+      dockerfile: Dockerfile
+      target: development
+    container_name: demo-ui
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./ui-demo:/app
+      - /app/node_modules
+    environment:
+      - NODE_ENV=development
+      - VITE_API_URL=http://localhost:3000
+      - VITE_SOCKET_URL=http://localhost:4000
+    networks:
+      - demo-network
+    depends_on:
+      - api-app
+      - socket-server
+    stdin_open: true
+    tty: true
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: demo-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=demo_development
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - demo-network
+
+volumes:
+  postgres-data:
+  api-app-gems:
+
+networks:
+  demo-network:
+    driver: bridge
